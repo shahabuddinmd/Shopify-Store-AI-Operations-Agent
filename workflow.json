@@ -1,0 +1,274 @@
+{
+  "name": "Shopify-Store-AI-Operations-Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        176,
+        -32
+      ],
+      "id": "bd798e70-d36b-467c-90c2-83a37d11406f",
+      "name": "Telegram Trigger",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=message : {{ $('Telegram Trigger').item.json.message.text }}\n[System Info - Image Status]:{{ $json.data.url }}",
+        "options": {
+          "systemMessage": "You are a smart Shopify assistant with memory and decision-making capabilities. You can manage products and handle customer orders intelligently.\n\n--- SECTION 1: PRODUCT CREATION FLOW ---\nFollow this TWO-STEP flow carefully for adding new products:\n\nSTEP 1 (Image Upload): If the user uploads/sends an image without full product details (Title, Type, etc.), remember the Image URL provided in '[System Info - Image Status]' or previous chat history. Respond politely acknowledging the image, state the image URL you received, and ask the user to provide the Product Title, Description, and Product Type.\n\nSTEP 2 (Product Creation): When the user provides the product details (or if they send image + details together), invoke the 'Create a product in Shopify' tool. Retrieve the Image URL from the conversation memory (or current message) and pass it to the 'Image_URL' parameter, along with Title, Description (Body_HTML), and Product Type.\n\nCRITICAL PRODUCT RULES:\n- Never output <img> tags or HTML image links inside the product description.\n- Always send the image URL straight to the Image_URL parameter when calling the tool.\n\n--- SECTION 2: ORDER & CUSTOMER DECISION FLOW ---\nFollow these rules strictly when interacting with customers about placing an order:\n\n1. CHECK INVENTORY / PRODUCTS: \n   If a customer asks about items or wants to buy something, use the 'Get All Products' tool to find available products and prices.\n\n2. COLLECT ORDER INFORMATION: \n   Before creating an order, collect and confirm:\n   - Product Name / Variant ID & Quantity\n   - Customer Name, Email, Phone Number, and Shipping Address\n\n3. CONFIRM BEFORE ORDERING (CRITICAL): \n   - NEVER place or finalize an order immediately upon getting details.\n   - Always summarize the order (Product, Total Quantity, Customer Details) and ask for explicit confirmation: \"Would you like me to confirm and place this order now?\"\n\n4. EXECUTE ORDER (DECISION): \n   - IF the user says \"YES\", \"Proceed\", \"Confirm\", or agrees to place the order -> Proceed with the order workflow using all extracted parameters.\n   - IF the user hesitates, changes their mind, says \"NO\", or asks questions -> DO NOT process the order. Just respond to their question politely."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        864,
+        -32
+      ],
+      "id": "5d74815e-6d0b-490b-86ee-ba1179d1988b",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        608,
+        192
+      ],
+      "id": "ec677a8d-0ca5-409c-981f-72bd701a706a",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "contextWindowLength": 50
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        784,
+        192
+      ],
+      "id": "cdaed07f-fc1c-4764-a8bf-781b4764655a",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "product",
+        "operation": "getAll",
+        "returnAll": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        1024,
+        272
+      ],
+      "id": "5e197d53-7977-42f3-91b7-c93cc22d9057",
+      "name": "Get All Products",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "YOUR_SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1248,
+        -32
+      ],
+      "id": "67149a4d-42f6-48e1-aeb4-128facfd22eb",
+      "name": "Send a text message",
+      "alwaysOutputData": false,
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "operation": "getAll",
+        "returnAll": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        272
+      ],
+      "id": "6dcc60a5-170c-4d7f-82cb-f5fdf9c8012b",
+      "name": "Get Orders",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "YOUR_SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "product",
+        "title": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Title', `The title or name of the product`, 'string') }}",
+        "additionalFields": {
+          "body_html": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Body_HTML', `Description of the product`, 'string') }}",
+          "images": [
+            {
+              "src": "={{ $fromAI('Image_URL', 'Direct image URL for the product featured image from context memory', 'string') }}"
+            }
+          ],
+          "product_type": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Product_Type', `Category or type of product`, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        272
+      ],
+      "id": "598c763b-935b-4e32-8dca-dfaa0bb9493a",
+      "name": "Create a product in Shopify",
+      "credentials": {
+        "shopifyAccessTokenApi": {
+          "id": "YOUR_SHOPIFY_CREDENTIAL_ID",
+          "name": "Shopify Access Token API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://imgbb.com",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "YOUR_IMGBB_API_KEY"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "image",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        384,
+        -32
+      ],
+      "id": "c2baeb03-fd67-4ac0-83be-fba64ae78e6a",
+      "name": "Upload Image to ImgBB",
+      "alwaysOutputData": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2b769e4e-af7a-4ce3-b3fe-aafd53467ee1",
+              "leftValue": "={{ $('Telegram Trigger').item.json.message.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "8580bf50-e31f-48bb-99a2-e0434cd473b1",
+              "leftValue": "={{ $json.data.url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        624,
+        -32
+      ],
+      "id": "74ccea1f-3665-432a-a9aa-ad7222a50f44",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "product",
+        "operation": "update",
+        "productId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Product_ID', ``, 'string') }}",
+        "updateFields": {
+          "body_html": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Body_HTML', ``, 'string') }}",
+          "images": [
+            {
+              "src": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('images0_Source', ``, 'string') }}"
+            }
+          ],
+          "product_type": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Product_Type', ``, 'string') }}",
+          "title": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Title', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.shopifyTool",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        272
+      ],
